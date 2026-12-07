@@ -81,6 +81,7 @@ video{flex:1;width:100%;min-height:0}
     </div>
     <select id="cat"></select>
     <input id="search" placeholder="Rechercher...">
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input id="sd" type="checkbox"> Basse qualité (connexion faible)</label>
     <div id="list"></div>
   </aside>
   <section>
@@ -218,7 +219,16 @@ function stop() {
   video.removeAttribute("src"); video.load();
 }
 
+const SD_BASE = "https://myptvi.duckdns.org/sd";
+
+// Case cochée : on essaie d'abord la version 360p, puis la version normale
 function candidates(it) {
+  const list = normalCandidates(it);
+  const m = it.type === "live" && $("sd").checked && list[0].match(/\/live\/([^/]+)\/([^/]+)\/(\d+)(\.\w+)?(\?.*)?$/);
+  return m ? [`${SD_BASE}/${m[1]}/${m[2]}/${m[3]}/index.m3u8`, ...list] : list;
+}
+
+function normalCandidates(it) {
   if (it.url) {
     // Un flux direct Xtream en .ts existe souvent aussi en .m3u8
     const m = it.url.match(/^(.*\/live\/[^?]+)\.ts(\?.*)?$/i);
@@ -330,7 +340,7 @@ function render() {
     star.onclick = e => {
       e.stopPropagation();
       if (favs.some(f => f.id === it.id)) favs = favs.filter(f => f.id !== it.id);
-      else favs.push(it.type === "series" || it.url ? it : { ...it, url: candidates(it)[0] });
+      else favs.push(it.type === "series" || it.url ? it : { ...it, url: normalCandidates(it)[0] });
       store.set("favs", favs); render();
     };
     const open = () => {
@@ -408,6 +418,8 @@ $("toggle").onclick = () => $("login").classList.toggle("hide");
 const smallScreen = () => matchMedia("(max-width:760px), (max-height:500px)").matches;
 const hideSource = () => { if (smallScreen()) $("login").classList.add("hide"); };
 
+$("sd").checked = store.get("sd", false);
+$("sd").onchange = () => store.set("sd", $("sd").checked);
 $("url").value = store.get("url", DEFAULT_URL);
 const first = readAccount($("url").value);
 if (first) { $("server").value = first.server; $("user").value = first.user; $("pass").value = first.pass; }
