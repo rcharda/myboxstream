@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lecteur IPTV</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mpegts.js@1/dist/mpegts.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header{padding:10px;background:#161b22;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{background:#0d1117;color:inherit;border:1px solid #30363d;border-radius:8px;padding:10px;font-size:14px}
+button{cursor:pointer;background:#21262d}
+button.on,button.go{background:#1f6feb;border-color:#1f6feb}
+button:focus,input:focus,select:focus,.item:focus{outline:2px solid #58a6ff}
+.grow{flex:1;min-width:180px}
+#login.hide{display:none}
+main{flex:1;display:flex;min-height:0}
+aside{width:340px;display:flex;flex-direction:column;gap:8px;padding:8px;border-right:1px solid #30363d;min-height:0}
+#tabs{display:flex;gap:6px}#tabs button{flex:1}
+#list{flex:1;overflow:auto}
+.item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;cursor:pointer}
+.item:hover,.item.on{background:#21262d}
+.item img{width:40px;height:40px;object-fit:contain;background:#161b22;border-radius:6px;flex:none}
+.item span{flex:1;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.star{color:#6e7681;font-size:20px}.star.on{color:#e3b341}
+section{flex:1;display:flex;flex-direction:column;background:#000;min-width:0;min-height:0}
+video{flex:1;width:100%;min-height:0}
+#status{padding:8px 12px;background:#161b22;font-size:13px}
+@media(max-width:760px){main{flex-direction:column}section{order:-1;flex:none;height:38vh}aside{width:100%;flex:1;border:0}}
+</style>
+</head>
+<body>
+<header>
+  <button id="toggle">☰ Source</button>
+  <div id="login" style="display:contents">
+    <input id="url" class="grow" placeholder="Lien M3U ou lien Xtream (get.php?username=...)">
+    <input id="server" placeholder="Serveur Xtream">
+    <input id="user" placeholder="Utilisateur">
+    <input id="pass" type="password" placeholder="Mot de passe">
+    <button id="loadUrl" class="go">Charger le lien</button>
+    <button id="loadXt" class="go">Connexion Xtream</button>
+    <input id="file" type="file" accept=".m3u,.m3u8,.txt">
+  </div>
+</header>
+<main>
+  <aside>
+    <div id="tabs">
+      <button data-t="live" class="on">Direct</button>
+      <button data-t="movie">Films</button>
+      <button data-t="series">Séries</button>
+      <button data-t="fav">★</button>
+    </div>
+    <select id="cat"></select>
+    <input id="search" placeholder="Rechercher...">
+    <div id="list"></div>
+  </aside>
+  <section>
+    <video id="video" controls autoplay playsinline></video>
+    <div id="status">Charge une source pour commencer.</div>
+  </section>
+</main>
+<script>
+const DEFAULT_URL = "https://getbox.pages.dev/xtream/get.php?username=u79nvq9&password=jzj25anzi4&type=m3u_plus&output=ts";
+const $ = id => document.getElementById(id);
+const video = $("video");
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+let mode = "m3u", account = null, tab = "live", items = [], cats = {}, shown = 200;
+let favs = store.get("favs", []), hls = null, ts = null, seriesView = null, playId = 0;
+
+const status = msg => $("status").textContent = msg;
+
+function readAccount(link) {
+  try {
+    const u = new URL(link);
+    const user = u.searchParams.get("username"), pass = u.searchParams.get("password");
+    if (!user || !pass) return null;
+    const server = u.origin + u.pathname.replace(/\/[^/]*\.php$/, "").replace(/\/$/, "");
+    return { server, user, pass };
+  } catch { return null; }
+}
+
+async function getText(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.text();
+}
+
+function api(action, extra = "") {
+  const q = `username=${encodeURIComponent(account.user)}&password=${encodeURIComponent(account.pass)}`;
+  return getText(`${account.server}/player_api.php?${q}${action ? "&action=" + action : ""}${extra}`).then(JSON.parse);
+}
+
+function streamUrl(kind, id, ext) {
+  return `${account.server}/${kind}/${encodeURIComponent(account.user)}/${encodeURIComponent(account.pass)}/${id}.${ext}`;
+}
+
+/* ---------- M3U ---------- */
+function parseM3U(text) {
+  const out = [];
+  let cur = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (line.startsWith("#EXTINF")) {
+      const attr = n => (line.match(new RegExp(n + '="([^"]*)"')) || [])[1] || "";
+      const rest = line.replace(/[\w-]+="[^"]*"/g, "");
+      cur = { name: rest.slice(rest.indexOf(",") + 1).trim() || attr("tvg-name"), logo: attr("tvg-logo"), cat: attr("group-title") || "Autres" };
+    } else if (!line.startsWith("#") && cur) {
+      cur.url = line;
+      cur.type = /\/movie\//i.test(line) ? "movie" : /\/series\//i.test(line) ? "series" : "live";
+      cur.id = line;
+      out.push(cur);
+      cur = null;
+    }
+  }
+  return out;
+}
+
+function useM3U(text) {
+  const list = parseM3U(text);
+  if (!list.length) throw new Error("aucune chaîne trouvée dans la liste");
+  mode = "m3u"; items = list; seriesView = null;
+  refreshCats(); render();
+  status(list.length + " éléments chargés.");
+}
+
+/* ---------- Xtream ---------- */
+async function loadXtreamTab() {
+  const t = tab, acc = account;
+  const [catAction, listAction] = {
+    live: ["get_live_categories", "get_live_streams"],
+    movie: ["get_vod_categories", "get_vod_streams"],
+    series: ["get_series_categories", "get_series"]
+  }[t];
+  status("Chargement...");
+  const [c, l] = await Promise.all([api(catAction), api(listAction)]);
+  if (t !== tab || acc !== account) return;
+  if (!Array.isArray(l)) throw new Error("réponse Xtream invalide");
+  cats = Object.fromEntries((Array.isArray(c) ? c : []).map(x => [x.category_id, x.category_name]));
+  items = l.map(x => ({
+    type: t,
+    id: t + ":" + (x.stream_id ?? x.series_id),
+    sid: x.stream_id ?? x.series_id,
+    ext: x.container_extension || "mp4",
+    name: x.name || "Sans nom",
+    logo: x.stream_icon || x.cover || "",
+    cat: cats[x.category_id] || "Autres"
+  }));
+  refreshCats(); render();
+  status(items.length + " éléments chargés.");
+}
+
+async function connectXtream(acc) {
+  account = acc;
+  status("Connexion...");
+  const info = await api("");
+  if (!info.user_info || info.user_info.auth == 0) throw new Error("identifiants refusés");
+  mode = "xtream"; seriesView = null; items = [];
+  if (tab === "fav") setTab("live");
+  await loadXtreamTab();
+}
+
+async function openSeries(s) {
+  status("Chargement des épisodes...");
+  const data = await api("get_series_info", "&series_id=" + s.sid);
+  seriesView = Object.entries(data.episodes || {}).flatMap(([season, eps]) => eps.map(e => ({
+    type: "episode",
+    id: "ep:" + e.id,
+    name: `S${season}E${e.episode_num} - ${e.title || s.name}`,
+    logo: s.logo,
+    url: streamUrl("series", e.id, e.container_extension || "mp4")
+  })));
+  shown = 200; render();
+  status(s.name + " : " + seriesView.length + " épisodes (clique sur Séries pour revenir).");
+}
+
+/* ---------- Lecture ---------- */
+let watchdog = null, retryTimer = null;
+
+function stop() {
+  clearInterval(watchdog); clearTimeout(retryTimer);
+  video.onerror = video.onplaying = video.onended = video.onloadedmetadata = null;
+  if (hls) { hls.destroy(); hls = null; }
+  if (ts) { ts.destroy(); ts = null; }
+  video.removeAttribute("src"); video.load();
+}
+
+function candidates(it) {
+  if (it.url) {
+    // Un flux direct Xtream en .ts existe souvent aussi en .m3u8
+    const m = it.url.match(/^(.*\/live\/[^?]+)\.ts(\?.*)?$/i);
+    return m ? [it.url, m[1] + ".m3u8" + (m[2] || "")] : [it.url];
+  }
+  if (it.type === "live") return [streamUrl("live", it.sid, "m3u8"), streamUrl("live", it.sid, "ts")];
+  return [streamUrl("movie", it.sid, it.ext)];
+}
+
+function play(it, urls = candidates(it), n = 0, id = ++playId, tries = 0, resumeAt = 0, cause = "") {
+  if (id !== playId) return;
+  stop();
+  if (n >= urls.length) {
+    status("❌ Lecture impossible : " + it.name + " — cause : " + (cause || "inconnue"));
+    return;
+  }
+  const url = urls[n];
+  const live = it.type === "live";
+  let done = false, played = false, last = 0, frozen = 0, stable = 0, mediaFix = 0;
+
+  // Coupure : on relance le même flux, puis on passe au format suivant
+  const retry = why => {
+    if (done || id !== playId) return;
+    done = true;
+    clearInterval(watchdog);
+    console.warn("Coupure", it.name, why, url);
+    const pos = live ? 0 : (video.currentTime || resumeAt);
+    const same = (played || tries > 0) && tries < 5;
+    status(`⟳ ${it.name} : ${why}. ` + (same ? `Reconnexion ${tries + 1}/5...` : "Essai suivant..."));
+    retryTimer = setTimeout(() => same
+      ? play(it, urls, n, id, tries + 1, pos, why)
+      : play(it, urls, n + 1, id, 0, pos, why), 1500);
+  };
+
+  video.onerror = () => retry("erreur vidéo " + (video.error?.code ?? "") + " " + (video.error?.message ?? ""));
+  video.onplaying = () => { played = true; status("▶ " + it.name); };
+  video.onended = () => { if (live) retry("le serveur a fermé le flux"); };
+  video.onloadedmetadata = () => { if (!live && resumeAt) video.currentTime = resumeAt; };
+  status("Connexion à " + it.name + (tries ? ` (reconnexion ${tries}/5)` : "") + "...");
+
+  if (/\.m3u8(\?|$)/i.test(url) && window.Hls && Hls.isSupported()) {
+    hls = new Hls({ manifestLoadingMaxRetry: 3, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 6 });
+    hls.on(Hls.Events.ERROR, (_, d) => {
+      if (!d.fatal) return;
+      if (d.type === Hls.ErrorTypes.MEDIA_ERROR && mediaFix++ < 2) return hls.recoverMediaError();
+      retry("HLS " + d.details + (d.response?.code ? " (HTTP " + d.response.code + ")" : ""));
+    });
+    hls.loadSource(url); hls.attachMedia(video);
+  } else if ((/\.ts(\?|$)/i.test(url) || (live && !/\.(m3u8|mp4)(\?|$)/i.test(url))) && window.mpegts && mpegts.isSupported()) {
+    ts = mpegts.createPlayer({ type: "mpegts", isLive: true, url }, { enableStashBuffer: true, stashInitialSize: 1024 * 1024, autoCleanupSourceBuffer: true });
+    ts.on(mpegts.Events.ERROR, (type, detail, info) => retry("TS " + detail + (info?.code > 0 ? " (code " + info.code + ")" : "")));
+    ts.on(mpegts.Events.LOADING_COMPLETE, () => retry("le serveur a fermé le flux"));
+    ts.attachMediaElement(video); ts.load();
+  } else {
+    video.src = url;
+  }
+  video.play()?.catch(() => {});
+
+  // Surveillance : image figée pendant 12 s = reconnexion
+  watchdog = setInterval(() => {
+    if (video.paused || video.ended) return;
+    if (video.currentTime !== last) {
+      last = video.currentTime; frozen = 0;
+      if (++stable >= 5) tries = 0;
+    } else {
+      stable = 0;
+      if (++frozen >= 12) retry("flux figé");
+    }
+  }, 1000);
+}
+
+/* ---------- Affichage ---------- */
+function visibleBase() {
+  if (tab === "fav") return favs;
+  if (seriesView) return seriesView;
+  return items.filter(i => i.type === tab);
+}
+
+function refreshCats() {
+  const names = [...new Set(items.filter(i => i.type === tab).map(i => i.cat))].sort();
+  $("cat").replaceChildren(new Option("Toutes les catégories", ""), ...names.map(n => new Option(n, n)));
+  shown = 200;
+}
+
+function render() {
+  const q = $("search").value.toLowerCase(), cat = $("cat").value;
+  const list = visibleBase().filter(i => i.name.toLowerCase().includes(q) && (!cat || tab === "fav" || seriesView || i.cat === cat));
+  const frag = document.createDocumentFragment();
+  for (const it of list.slice(0, shown)) {
+    const row = document.createElement("div");
+    row.className = "item"; row.tabIndex = 0;
+    const img = document.createElement("img");
+    img.loading = "lazy"; img.alt = "";
+    if (it.logo) img.src = it.logo;
+    img.onerror = () => img.style.visibility = "hidden";
+    const name = document.createElement("span");
+    name.textContent = it.name; name.title = it.name;
+    const star = document.createElement("b");
+    const isFav = favs.some(f => f.id === it.id);
+    star.className = "star" + (isFav ? " on" : ""); star.textContent = "★";
+    star.onclick = e => {
+      e.stopPropagation();
+      if (favs.some(f => f.id === it.id)) favs = favs.filter(f => f.id !== it.id);
+      else favs.push(it.type === "series" || it.url ? it : { ...it, url: candidates(it)[0] });
+      store.set("favs", favs); render();
+    };
+    const open = () => {
+      document.querySelectorAll(".item.on").forEach(x => x.classList.remove("on"));
+      row.classList.add("on");
+      if (it.type === "series" && !it.url) {
+        if (mode !== "xtream") return status("Connecte-toi au compte Xtream pour ouvrir cette série.");
+        openSeries(it).catch(fail);
+      } else play(it);
+    };
+    row.onclick = open;
+    row.onkeydown = e => { if (e.key === "Enter") open(); };
+    row.append(img, name, star);
+    frag.append(row);
+  }
+  if (list.length > shown) {
+    const more = document.createElement("button");
+    more.textContent = `Afficher plus (${list.length - shown})`;
+    more.style.width = "100%";
+    more.onclick = () => { shown += 200; render(); };
+    frag.append(more);
+  }
+  $("list").replaceChildren(frag);
+}
+
+function setTab(t) {
+  tab = t; seriesView = null; shown = 200;
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+}
+
+const fail = e => status("❌ Erreur : " + (e.message === "Failed to fetch" ? "serveur injoignable ou CORS bloqué" : e.message));
+
+/* ---------- Actions ---------- */
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  setTab(b.dataset.t);
+  if (mode === "xtream" && tab !== "fav") { items = []; $("list").replaceChildren(); loadXtreamTab().catch(fail); }
+  else { refreshCats(); render(); }
+});
+
+$("loadUrl").onclick = async () => {
+  const link = $("url").value.trim();
+  if (!link) return status("Colle d'abord un lien.");
+  store.set("url", link);
+  const acc = readAccount(link);
+  try {
+    if (acc) {
+      try { return await connectXtream(acc); }
+      catch { status("API Xtream indisponible, essai en M3U..."); }
+    }
+    account = acc;
+    status("Téléchargement de la liste...");
+    const text = await getText(link);
+    // Un lien .m3u8 de flux unique se lit directement
+    if (text.includes("#EXT-X-")) return play({ name: "Flux direct", url: link, type: "live" });
+    useM3U(text);
+  } catch (e) { fail(e); }
+};
+
+$("loadXt").onclick = () => {
+  const server = $("server").value.trim().replace(/\/+$/, ""), user = $("user").value.trim(), pass = $("pass").value.trim();
+  if (!server || !user || !pass) return status("Remplis serveur, utilisateur et mot de passe.");
+  connectXtream({ server: /^https?:\/\//i.test(server) ? server : "http://" + server, user, pass }).catch(fail);
+};
+
+$("file").onchange = async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  try { useM3U(await f.text()); } catch (err) { fail(err); }
+};
+
+let timer;
+$("search").oninput = () => { clearTimeout(timer); timer = setTimeout(() => { shown = 200; render(); }, 200); };
+$("cat").onchange = () => { shown = 200; render(); };
+$("toggle").onclick = () => $("login").style.display = $("login").style.display === "none" ? "contents" : "none";
+
+$("url").value = store.get("url", DEFAULT_URL);
+const first = readAccount($("url").value);
+if (first) { $("server").value = first.server; $("user").value = first.user; $("pass").value = first.pass; }
+</script>
+</body>
+</html>
