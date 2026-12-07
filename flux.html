@@ -15,6 +15,9 @@ button{cursor:pointer;background:#21262d}
 button.on,button.go{background:#1f6feb;border-color:#1f6feb}
 button:focus,input:focus,select:focus,.item:focus{outline:2px solid #58a6ff}
 .grow{flex:1;min-width:180px}
+#login{flex:1;display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+#login input{min-width:0;flex:1 1 130px}
+#login input#url{flex:3 1 300px}
 #login.hide{display:none}
 main{flex:1;display:flex;min-height:0}
 aside{width:340px;display:flex;flex-direction:column;gap:8px;padding:8px;border-right:1px solid #30363d;min-height:0}
@@ -28,13 +31,37 @@ aside{width:340px;display:flex;flex-direction:column;gap:8px;padding:8px;border-
 section{flex:1;display:flex;flex-direction:column;background:#000;min-width:0;min-height:0}
 video{flex:1;width:100%;min-height:0}
 #status{padding:8px 12px;background:#161b22;font-size:13px}
-@media(max-width:760px){main{flex-direction:column}section{order:-1;flex:none;height:38vh}aside{width:100%;flex:1;border:0}}
+/* Téléphone et petite tablette */
+@media(max-width:760px){
+  header{padding:8px;max-height:55dvh;overflow:auto}
+  #login{flex:none;width:100%;display:grid;grid-template-columns:1fr 1fr}
+  #url,#server,#file{grid-column:1/-1;width:100%}
+  input,select,button{font-size:16px}
+  main{flex-direction:column}
+  section{order:-1;flex:none}
+  video{flex:none;width:100%;height:auto;aspect-ratio:16/9;max-height:40dvh}
+  aside{width:100%;flex:1;border:0}
+  #status{overflow-wrap:anywhere}
+}
+/* Téléphone couché */
+@media(orientation:landscape) and (max-height:500px){
+  header{padding:4px 8px;max-height:60dvh;overflow:auto}
+  header input,header button{padding:6px}
+  main{flex-direction:row}
+  aside{order:0;width:38%;flex:none;overflow:auto;border-right:1px solid #30363d}
+  #list{flex:none;min-height:70dvh}
+  section{order:1;flex:1;height:auto}
+  video{flex:1;height:0;aspect-ratio:auto;max-height:none}
+  #status{padding:4px 8px}
+}
+/* Grand écran et TV */
+@media(min-width:1400px){aside{width:420px}.item span{font-size:16px}}
 </style>
 </head>
 <body>
 <header>
   <button id="toggle">☰ Source</button>
-  <div id="login" style="display:contents">
+  <div id="login">
     <input id="url" class="grow" placeholder="Lien M3U ou lien Xtream (get.php?username=...)">
     <input id="server" placeholder="Serveur Xtream">
     <input id="user" placeholder="Utilisateur">
@@ -126,7 +153,7 @@ function useM3U(text) {
   const list = parseM3U(text);
   if (!list.length) throw new Error("aucune chaîne trouvée dans la liste");
   mode = "m3u"; items = list; seriesView = null;
-  refreshCats(); render();
+  refreshCats(); render(); hideSource();
   status(list.length + " éléments chargés.");
 }
 
@@ -152,7 +179,7 @@ async function loadXtreamTab() {
     logo: x.stream_icon || x.cover || "",
     cat: cats[x.category_id] || "Autres"
   }));
-  refreshCats(); render();
+  refreshCats(); render(); hideSource();
   status(items.length + " éléments chargés.");
 }
 
@@ -233,7 +260,14 @@ function play(it, urls = candidates(it), n = 0, id = ++playId, tries = 0, resume
   status("Connexion à " + it.name + (tries ? ` (reconnexion ${tries}/5)` : "") + "...");
 
   if (/\.m3u8(\?|$)/i.test(url) && window.Hls && Hls.isSupported()) {
-    hls = new Hls({ manifestLoadingMaxRetry: 3, levelLoadingMaxRetry: 4, fragLoadingMaxRetry: 6 });
+    // Réglages pour connexion faible : plus de réserve, plus de patience
+    hls = new Hls({
+      maxBufferLength: 60,
+      liveSyncDurationCount: 5,
+      abrEwmaDefaultEstimate: 300000,
+      manifestLoadingTimeOut: 30000, levelLoadingTimeOut: 30000, fragLoadingTimeOut: 60000,
+      manifestLoadingMaxRetry: 4, levelLoadingMaxRetry: 6, fragLoadingMaxRetry: 8
+    });
     hls.on(Hls.Events.ERROR, (_, d) => {
       if (!d.fatal) return;
       if (d.type === Hls.ErrorTypes.MEDIA_ERROR && mediaFix++ < 2) return hls.recoverMediaError();
@@ -250,7 +284,7 @@ function play(it, urls = candidates(it), n = 0, id = ++playId, tries = 0, resume
   }
   video.play()?.catch(() => {});
 
-  // Surveillance : image figée pendant 12 s = reconnexion
+  // Surveillance : image figée pendant 45 s = reconnexion
   watchdog = setInterval(() => {
     if (video.paused || video.ended) return;
     if (video.currentTime !== last) {
@@ -258,7 +292,8 @@ function play(it, urls = candidates(it), n = 0, id = ++playId, tries = 0, resume
       if (++stable >= 5) tries = 0;
     } else {
       stable = 0;
-      if (++frozen >= 12) retry("flux figé");
+      if (++frozen === 3) status("⏳ " + it.name + " : chargement, connexion lente...");
+      if (frozen >= 45) retry("flux figé");
     }
   }, 1000);
 }
@@ -369,7 +404,9 @@ $("file").onchange = async e => {
 let timer;
 $("search").oninput = () => { clearTimeout(timer); timer = setTimeout(() => { shown = 200; render(); }, 200); };
 $("cat").onchange = () => { shown = 200; render(); };
-$("toggle").onclick = () => $("login").style.display = $("login").style.display === "none" ? "contents" : "none";
+$("toggle").onclick = () => $("login").classList.toggle("hide");
+const smallScreen = () => matchMedia("(max-width:760px), (max-height:500px)").matches;
+const hideSource = () => { if (smallScreen()) $("login").classList.add("hide"); };
 
 $("url").value = store.get("url", DEFAULT_URL);
 const first = readAccount($("url").value);
