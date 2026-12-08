@@ -24,16 +24,26 @@ h1{margin:12px 0 4px;font-size:26px}
 .perks i{color:var(--acc);margin-right:6px}
 h2{font-size:15px;margin:28px 0 12px;color:var(--acc2);letter-spacing:.3px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
 h2 .n{background:var(--acc);color:#000;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px}
-.offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
-.offer{position:relative;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;text-align:left;color:var(--txt);font:inherit;transition:.15s}
-.offer:hover{border-color:#7a6710;transform:translateY(-2px)}
-.offer.on{border-color:var(--acc);background:var(--card2);box-shadow:0 0 0 3px rgba(255,215,0,.18)}
-.offer .l1{font-size:12px;color:var(--mut)}
-.offer .l2{font-size:17px;font-weight:700;margin:2px 0 10px}
-.offer .pr{font-size:24px;font-weight:800;color:var(--warn)}
-.offer .old{text-decoration:line-through;color:#777;font-size:13px;margin-right:6px}
-.offer .meta{font-size:12px;color:var(--mut);margin-top:6px}
-.offer .bd{position:absolute;top:-9px;right:10px;font-size:10px;font-weight:800;padding:3px 9px;border-radius:6px;color:#fff;background:#e11d48}
+.offers{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:14px}
+.offer{display:flex;min-width:0;width:100%;padding:0;border:0;background:none;cursor:pointer;text-align:left;color:var(--txt);font:inherit;transition:transform .15s,filter .15s}
+.offer:hover{transform:translateY(-2px)}
+.offer:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:14px}
+.offer .tk{--stub:128px;flex:1;display:grid;grid-template-columns:minmax(0,1fr) var(--stub);min-height:124px;border-radius:14px;overflow:hidden;
+ -webkit-mask:radial-gradient(circle 11px at calc(100% - var(--stub)) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 11px at calc(100% - var(--stub)) 100%,#0000 98%,#000) bottom/100% 51% no-repeat;
+         mask:radial-gradient(circle 11px at calc(100% - var(--stub)) 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 11px at calc(100% - var(--stub)) 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.offer .main{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;padding:14px 18px;background:#17171a;border-left:5px solid var(--acc);min-width:0}
+.offer .l1{font-size:12px;color:#a5a5ad}
+.offer .l2{font-size:21px;font-weight:800;line-height:1.15}
+.offer .meta{font-size:12px;color:#a5a5ad}
+.offer .bd{font-size:10px;font-weight:800;padding:2px 8px;border-radius:5px;color:#fff;margin-bottom:2px}
+.offer .stub{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:10px 8px;background:linear-gradient(160deg,#ffe14d,#e9b800);color:#141000;border-left:2px dashed rgba(0,0,0,.45)}
+.offer .old{text-decoration:line-through;font-size:12px;opacity:.65}
+.offer .pr{font-size:27px;font-weight:900;line-height:1.1;white-space:nowrap}
+.offer .cur{font-size:12px;font-weight:700}
+.offer .pick{margin-top:8px;font-size:11px;font-weight:800;padding:3px 10px;border-radius:99px;border:1px solid rgba(0,0,0,.45)}
+.offer.on{filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 10px rgba(255,215,0,.65))}
+.offer.on .main{background:#2a2408}
+.offer.on .pick{background:#141000;color:#ffe14d;border-color:#141000}
 .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
 label.l{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px}
 label.l:first-child{margin-top:0}
@@ -89,13 +99,12 @@ footer a{color:var(--acc2);text-decoration:none}
   .col-b{position:sticky;top:18px}
   .col-b h2:first-child{margin-top:28px}
   #pay-empty{display:block;margin-top:46px;padding:46px 20px}
-  .offers{grid-template-columns:repeat(2,1fr)}
   .res{padding:28px}
   .res .grid-res{display:grid;grid-template-columns:1.2fr 1fr;gap:26px;align-items:start}
   .res .big{font-size:26px}
 }
-@media(min-width:1200px){.offers{grid-template-columns:repeat(3,1fr)}.layout{grid-template-columns:minmax(0,1fr) 460px}}
-@media(max-width:520px){h1{font-size:22px}.grid2{grid-template-columns:1fr}.offers{grid-template-columns:1fr 1fr}.offer .pr{font-size:20px}}
+@media(min-width:1200px){.layout{grid-template-columns:minmax(0,1fr) 460px}}
+@media(max-width:520px){h1{font-size:22px}.grid2{grid-template-columns:1fr}.offer .tk{--stub:112px}.offer .pr{font-size:23px}}
 </style>
 </head>
 <body>
@@ -238,11 +247,12 @@ async function loadOffers(){
     if(!TARIFS.length){g.innerHTML='<div class="empty" style="grid-column:1/-1">Aucune offre disponible pour le moment.</div>';return;}
     g.innerHTML=TARIFS.map(function(t){
       var p=price(t),promo=p<t.prix;
-      return '<button class="offer" id="of-'+t.id+'" onclick="pickOffer('+t.id+')">'+
-        (t.badge?'<span class="bd" style="background:'+esc(t.badge_color||'#e11d48')+'">'+esc(t.badge)+'</span>':'')+
-        '<div class="l1">'+esc(t.label_ecran)+'</div><div class="l2">'+esc(t.label_duree)+'</div>'+
-        '<div>'+(promo?'<span class="old">'+fcfa(t.prix)+'</span>':'')+'<span class="pr">'+fcfa(p)+'</span></div>'+
-        '<div class="meta">'+esc(t.screens)+' écran(s) · '+esc(t.days)+' jours</div></button>';
+      return '<button type="button" class="offer" id="of-'+t.id+'" onclick="pickOffer('+t.id+')"><span class="tk">'+
+        '<span class="main">'+(t.badge?'<span class="bd" style="background:'+esc(t.badge_color||'#e11d48')+'">'+esc(t.badge)+'</span>':'')+
+        '<span class="l1">'+esc(t.label_ecran)+'</span><span class="l2">'+esc(t.label_duree)+'</span>'+
+        '<span class="meta">Valable '+esc(t.days)+' jours</span></span>'+
+        '<span class="stub">'+(promo?'<span class="old">'+Number(t.prix).toLocaleString('fr-FR')+'</span>':'')+
+        '<span class="pr">'+Number(p).toLocaleString('fr-FR')+'</span><span class="cur">FCFA</span><span class="pick">Choisir</span></span></span></button>';
     }).join('');
   }catch(e){$('offers').innerHTML='<div class="empty" style="grid-column:1/-1">Impossible de charger les offres ('+esc(e.message)+')<br><button class="sec" style="margin-top:10px" onclick="loadOffers()">Réessayer</button></div>';}
 }
@@ -250,7 +260,7 @@ function genKey(){var c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r='';for(var i=0;i<6;
 function pickOffer(id){
   if(BUSY)return;
   SEL=TARIFS.find(function(t){return t.id===id;});if(!SEL)return;
-  document.querySelectorAll('.offer').forEach(function(b){b.classList.toggle('on',b.id==='of-'+id);});
+  document.querySelectorAll('.offer').forEach(function(b){var on=b.id==='of-'+id;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.querySelector('.pick').textContent=on?'Choisi ✓':'Choisir';});
   ORDER_KEY=genKey();
   $('pay-zone').style.display='block';$('pay-empty').style.display='none';
   $('sum-label').textContent=SEL.label_ecran+' · '+SEL.label_duree;
