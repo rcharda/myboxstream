@@ -1,20 +1,19 @@
-// Cloudflare Pages Function — getbox.pages.dev/xtream/*  ->  VPS Xtream (nginx /xtream/ -> port 3811)
-//
-//   https://getbox.pages.dev/xtream/player_api.php?username=U&password=P
-//   https://getbox.pages.dev/xtream/get.php?username=U&password=P&type=m3u_plus&output=ts
-//   https://getbox.pages.dev/xtream/live/U/P/123.m3u8
+// Cloudflare Pages Function — fichier : functions/m/[[path]].js
+// Lien court : getbox.pages.dev/m/UTILISATEUR/MOTDEPASSE  ->  liste M3U du client
 
 const UPSTREAM = "https://myptvi.duckdns.org/xtream";
 
 export async function onRequest({ request }) {
   const url = new URL(request.url);
-  const rest = url.pathname.replace(/^\/xtream/, "");
+  const [, , user, pass, extra] = url.pathname.split("/");
+  if (!/^[A-Za-z0-9]{4,20}$/.test(user || "") || !/^[A-Za-z0-9]{4,20}$/.test(pass || "") || extra) {
+    return new Response("Lien incorrect", { status: 404 });
+  }
 
   const headers = new Headers(request.headers);
   headers.set("x-public-base", url.origin + "/xtream");
 
-  // redirect: "manual" -> les redirections vers le vrai flux sont renvoyées au lecteur telles quelles.
-  return fetch(UPSTREAM + rest + url.search, {
+  return fetch(`${UPSTREAM}/get.php?username=${user}&password=${pass}&type=m3u_plus&output=ts`, {
     method: request.method,
     headers,
     redirect: "manual",
