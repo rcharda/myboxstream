@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Espace revendeur</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<style>
+:root{--gold:#7db4ff;--bg:#060d1f;--card:#0f1830;--line:#1f2b4a;--blue:#3b82f6;--green:#2ecc71;--red:#ff6b6b;--side:#0c1429;}
+*{box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:#eee;margin:0}
+input,select,textarea{padding:10px;border-radius:6px;border:1px solid #444;background:#222;color:#fff;font-size:13px;font-family:inherit}
+input:focus,select:focus{outline:none;border-color:var(--gold)}
+button{padding:10px 18px;background:var(--gold);color:#111;border:none;border-radius:6px;cursor:pointer;font-weight:700;font-size:13px}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.5;cursor:not-allowed}
+.btn-grey{background:#333;color:#ccc}
+.btn-blue{background:#0080cc;color:#fff}
+.btn-red{background:#c0392b;color:#fff}
+.btn-green{background:#25d366;color:#111}
+#login{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.login-box{background:var(--card);padding:34px 30px;border-radius:12px;border:1px solid #333;text-align:center;width:340px;max-width:100%}
+.login-box h2{margin:0 0 4px;color:var(--gold)}
+.login-box p{margin:0 0 18px;color:#777;font-size:12px}
+.login-box input{width:100%;margin:6px 0}
+#err{color:var(--red);font-size:13px;margin-top:10px;min-height:16px}
+#app{display:none;max-width:1250px;margin:0 auto;padding:18px}
+.header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:2px solid #333;padding-bottom:16px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:14px}
+.brand img{width:48px;height:48px;border-radius:10px;object-fit:cover;background:#000}
+.brand h1{margin:0;font-size:20px;color:var(--gold)}
+.brand small{color:#777;font-size:11px;font-family:monospace}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tab{background:#333;color:#eee;padding:10px 18px}
+.tab.active{background:var(--gold);color:#111}
+.section{display:none}.section.active{display:block}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+.stat b{display:block;font-size:22px}.stat span{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:.5px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.box h3{margin:0 0 12px;font-size:14px;color:var(--gold)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{margin:0}
+label.l{display:block;font-size:11px;color:#888;margin:10px 0 4px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:8px;overflow:hidden}
+th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:13px}
+th{background:#252525;color:#aaa;font-size:11px;text-transform:uppercase}
+tr:hover{background:#242424}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700}
+.p-ok{background:rgba(46,204,113,.15);color:var(--green)}.p-exp{background:rgba(255,107,107,.15);color:var(--red)}.p-blk{background:rgba(255,165,0,.15);color:orange}
+.act{padding:5px 9px;font-size:12px;margin:1px;border-radius:5px;color:#fff;background:#444}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tcard{background:var(--card);border:1px solid #3a3a2a;border-radius:12px;padding:14px;position:relative}
+.tcard.off{opacity:.45}
+.tcard .pr{font-size:22px;font-weight:800;color:orange}
+.tcard .old{text-decoration:line-through;color:#777;font-size:12px}
+.badge{position:absolute;top:8px;right:8px;font-size:10px;font-weight:800;padding:2px 8px;border-radius:6px;color:#fff}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:40;padding:14px}
+.modal.open{display:flex}
+.modal .in{background:#1e1e1e;border:1px solid #333;border-radius:12px;padding:22px;width:480px;max-width:100%;max-height:92vh;overflow:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 input,.grid2 select{width:100%}
+.hint{font-size:11px;color:#777;margin-top:6px;line-height:1.5}
+.warn{background:rgba(255,215,0,.08);border:1px solid rgba(255,215,0,.35);border-radius:8px;padding:10px 12px;font-size:12px;color:#ddd;margin-bottom:14px}
+.logo-prev{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#000;border:1px solid #333}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#222;border:1px solid #444;color:#fff;padding:11px 18px;border-radius:8px;font-size:13px;z-index:99;display:none;max-width:92vw}
+.act{display:inline-flex;align-items:center;justify-content:center;min-width:34px;min-height:32px}
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tab{white-space:nowrap}
+
+/* ── Xtream / M3U ── */
+.xs-res{display:none;background:#0d0d0d;border:1px solid var(--green);border-radius:10px;padding:14px;font-size:13px;line-height:1.9;margin-bottom:16px}
+.xs-res code,.xs-row code{background:#111;border:1px solid #2a2a2a;border-radius:5px;padding:1px 6px;font-size:12px;color:#8be9a8;word-break:break-all}
+.xs-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.xs-row:last-child{border-bottom:0}
+.xs-row .act{font-size:12px}
+td.ac{min-width:0}
+.xs-cell{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.xs-cred{font-size:11px;word-break:break-all}
+.xs-cred code{font-size:11px}
+@media(max-width:900px){#app{padding:14px}}
+@media(max-width:700px){
+body{padding-bottom:env(safe-area-inset-bottom)}
+#app{padding:12px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+input,select,textarea{font-size:16px;min-height:44px}input[type=checkbox]{min-height:0;width:20px;height:20px}
+button{min-height:44px}
+.header{padding-bottom:12px;margin-bottom:12px}.brand h1{font-size:18px}
+.tabs{flex-wrap:nowrap;margin:0 -12px 14px;padding:0 12px}.tab{flex:1 0 auto;padding:10px 14px}
+.stats{grid-template-columns:repeat(2,1fr)}
+.row>input,.row>select,.row>div{width:100%!important;min-width:0!important;flex:1 1 100%}
+.row>input[type=number]{width:calc(50% - 5px)!important;flex:1 1 calc(50% - 5px)}
+.row>button{flex:1 1 100%}
+.grid2{grid-template-columns:1fr}
+.modal{align-items:flex-end;padding:0}.modal .in{width:100%;border-radius:14px 14px 0 0;max-height:94vh;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#toast{bottom:calc(16px + env(safe-area-inset-bottom));width:calc(100% - 24px);text-align:center}
+/* tableau des clients : une fiche par client, rien n'est masqué */
+table,tbody,tr,td{display:block;width:100%}
+thead{display:none}table{background:none;border-radius:0;overflow:visible}
+tr{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;padding:8px 12px}
+tr:hover{background:var(--card)}
+td{display:flex;justify-content:space-between;align-items:center;gap:12px;border:0;padding:5px 0;font-size:14px;max-width:none!important;white-space:normal!important;overflow:visible!important;text-align:right}
+td::before{content:attr(data-label);color:#888;font-size:12px;flex:none;text-align:left}
+td[colspan]{display:block;text-align:center}td[colspan]::before{content:none}
+td[data-label="ID"]{font-size:17px}
+td[data-label="Message"]{align-items:flex-start;word-break:break-word}
+td[data-label="Xtream / M3U"]{align-items:flex-start}
+.xs-cell{justify-content:flex-end;flex:1}
+td.ac{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:6px;padding-top:10px;border-top:1px solid var(--line)}
+td.ac::before{content:none}
+td.ac .act{margin:0;min-height:44px;font-size:16px;width:100%}
+}
+@media(max-width:380px){td.ac{grid-template-columns:repeat(3,1fr)}}
+
+/* ───── Panneau ───── */
+input,select,textarea{background:#0b1327;border-color:#2a3758}
+button{background:var(--blue);color:#fff}
+.btn-grey{background:#25304d;color:#dbe4ff}
+.login-box{background:var(--card)}
+#app{max-width:none;margin:0;padding:0;min-height:100vh}
+#app.on{display:flex!important}
+#side{width:240px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto}
+#side .brand{padding:0 6px 14px;border-bottom:1px solid var(--line)}
+#side .brand h1{font-size:15px;color:#fff}
+.grp{font-size:10px;letter-spacing:1px;color:#66739a;margin:16px 8px 6px;text-transform:uppercase}
+#side .tab{display:flex;align-items:center;gap:10px;width:100%;background:none;color:#c3cdea;text-align:left;font-weight:500;padding:10px;margin:1px 0}
+#side .tab i{width:18px;text-align:center}
+#side .tab.active{background:#16264a;color:#7db4ff;box-shadow:inset 3px 0 0 var(--blue)}
+#main{flex:1;min-width:0;padding:0 18px 30px}
+#top{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);margin-bottom:16px}
+#top h2{margin:0;font-size:17px;flex:1}
+#burger{display:none}
+.count{background:#cfe8ff;color:#0b3b66;border-radius:6px;padding:6px 12px;font-weight:700;font-size:13px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.tablewrap table{min-width:900px;border-radius:0}
+th{background:#182341}tr:hover{background:#142042}
+td{white-space:nowrap}
+td code,.res code{font-size:14px;color:#fff;background:#0b1327;border-radius:5px;padding:2px 6px}
+.p-ok{background:#e8ecf7;color:#18233f}
+.gear{background:none;padding:6px 10px;color:#c3cdea;font-size:15px}
+.pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:13px;color:#aab6d8}
+.pager button{padding:8px 12px}
+.res{display:none;background:#081122;border:1px solid var(--green);border-radius:10px;padding:14px;line-height:2.1;margin-bottom:16px;position:relative}
+.res .big{font-size:20px;font-weight:800;word-break:break-all;color:#8be9a8;user-select:all}
+.actions button{display:block;width:100%;margin:6px 0;text-align:left}
+.actions button i{width:22px}
+#shade{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:29}
+@media(max-width:900px){
+  #side{position:fixed;z-index:30;left:-260px;transition:left .2s}
+  #app.menu #side{left:0}#app.menu #shade{display:block}
+  #burger{display:inline-block}
+  #main{padding:0 12px 24px}
+  table,tbody,tr,td{display:revert;width:auto}
+  .tablewrap table{display:table;width:100%;background:var(--card)}
+  thead{display:table-header-group}
+  tr{margin:0;padding:0;border:0}
+  td{display:table-cell;text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+  td::before{content:none}
+}
+</style>
+</head>
+<body>
+
+<!-- ═════ CONNEXION ═════ -->
+<div id="login">
+  <div class="login-box">
+    <h2><i class="fas fa-store"></i> Espace revendeur</h2>
+    <p>Connectez-vous avec l'email et le mot de passe fournis</p>
+    <input id="lg-email" type="email" placeholder="Email" autocomplete="username">
+    <input id="lg-pass" type="password" placeholder="Mot de passe" autocomplete="current-password" onkeydown="if(event.key==='Enter')login()">
+    <button id="lg-btn" onclick="login()" style="width:100%;margin-top:8px">ENTRER</button>
+    <div id="err"></div>
+  </div>
+</div>
+
+<div id="app">
+  <aside id="side">
+    <div class="brand"><img id="h-logo" alt="" style="display:none"><div><h1 id="h-name">—</h1><small id="h-id"></small></div></div>
+    <div class="grp">Principal</div>
+    <button class="tab" data-s="dash" onclick="go('dash')"><i class="fas fa-gauge"></i>Tableau de bord</button>
+
+    <div class="grp">Abonnements</div>
+    <button class="tab" data-s="quick" onclick="go('quick')"><i class="fas fa-bolt"></i>Création rapide</button>
+
+    <button class="tab" data-s="clients" onclick="go('clients')"><i class="fas fa-tv"></i>Gérer les M3U</button>
+
+    <button class="tab" data-s="trials" onclick="go('trials')"><i class="fas fa-hourglass-half"></i>M3U d'essai</button>
+
+    <button class="tab" data-s="tarifs" onclick="go('tarifs')"><i class="fas fa-tags"></i>Mes offres</button>
+
+    <div class="grp">Compte</div>
+    <button class="tab" data-s="profil" onclick="go('profil')"><i class="fas fa-gear"></i>Paramètres</button>
+
+    <button class="tab" onclick="logout()"><i class="fas fa-right-from-bracket"></i>Déconnexion</button>
+  </aside>
+  <div id="shade" onclick="$('app').classList.remove('menu')"></div>
+  <div id="main">
+    <div id="top"><button id="burger" class="btn-grey" onclick="$('app').classList.toggle('menu')"><i class="fas fa-bars"></i></button>
+      <h2 id="title">Tableau de bord</h2><span class="count"><i class="fas fa-users"></i> <span id="c-actifs">0</span> actifs</span></div>
+    <div id="pw-warn" class="warn" style="display:none">Vous utilisez encore le mot de passe par défaut. Changez-le dans <b>Paramètres</b>.</div>
+
+    <div id="xs-result" class="res">
+      <div>Client <b id="xs-who"></b></div>
+      <div>Lien M3U court (à taper sur la TV) :</div><div class="big" id="xs-short"></div>
+      <div>Applis <b>Xtream</b> — Serveur <code id="xs-server"></code> Utilisateur <code id="xs-user"></code> Mot de passe <code id="xs-pass"></code></div>
+      <div style="word-break:break-all;margin-top:6px">Applis <b>M3U</b> — standard : <code id="xs-m3u-std"></code></div>
+      <div style="word-break:break-all">HLS (m3u8) : <code id="xs-m3u-hls"></code></div>
+      <div style="word-break:break-all">Finit par .m3u : <code id="xs-m3u-ext"></code></div>
+      <div style="word-break:break-all">Guide TV (EPG) : <code id="xs-epg"></code></div>
+      <div class="row">
+        <button class="btn-green" onclick="xsWhatsApp($('xs-user').textContent,$('xs-pass').textContent)"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+        <button onclick="xsClip(xsMessage($('xs-user').textContent,$('xs-pass').textContent),'📋 Message copié')"><i class="fas fa-copy"></i> Copier tout</button>
+        <button class="btn-grey" onclick="$('xs-result').style.display='none'">Fermer</button>
+      </div>
+    </div>
+
+    <div id="sec-dash" class="section active">
+      <div class="stats">
+        <div class="stat"><b id="s-total">—</b><span>Clients</span></div>
+        <div class="stat"><b id="s-actifs" style="color:var(--green)">—</b><span>Actifs</span></div>
+        <div class="stat"><b id="s-exp" style="color:var(--red)">—</b><span>Expirés</span></div>
+        <div class="stat"><b id="s-blk" style="color:orange">—</b><span>Bloqués</span></div>
+        <div class="stat"><b id="s-trial">—</b><span>Essais actifs</span></div>
+      </div>
+      <div class="box"><h3>Expirent dans les 7 jours</h3><div id="soon" class="hint" style="margin:0">Chargement…</div></div>
+    </div>
+
+    <div id="sec-quick" class="section">
+      <div class="box"><h3><i class="fas fa-bolt"></i> Nouvel abonnement (ID appli + M3U + Xtream)</h3>
+        <div class="grid2">
+          <div><label class="l">Offre</label><select id="c-offre" onchange="applyOffer()"><option value="">Offre personnalisée</option></select></div>
+          <div><label class="l">Nom ou note du client</label><input id="c-msg" type="text"></div>
+          <div><label class="l">Durée (jours)</label><input id="c-days" type="number" min="1" value="30"></div>
+          <div><label class="l">Écrans</label><input id="c-screens" type="number" min="1" value="1"></div>
+          <div><label class="l">ID appli (vide = automatique)</label><input id="c-key" type="text" style="text-transform:uppercase"></div>
+          <div style="display:flex;align-items:flex-end"><label><input type="checkbox" id="c-vie"> À vie</label></div>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button id="b-new" onclick="addClient(false)"><i class="fas fa-plus"></i> CRÉER</button>
+          <button id="b-trial" class="btn-grey" onclick="addClient(true)"><i class="fas fa-hourglass-half"></i> ESSAI 1 JOUR</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="sec-clients" class="section">
+      <div class="row" style="margin-bottom:12px">
+        <select id="by" onchange="resetPage()"><option value="user">Nom d'utilisateur</option><option value="cle">ID appli</option><option value="msg">Note</option></select>
+        <input id="q" type="text" placeholder="Rechercher…" oninput="resetPage()">
+        <select id="flt" onchange="resetPage()"><option value="">Tous les statuts</option><option value="ok">Actifs</option><option value="exp">Expirés</option><option value="blk">Bloqués</option></select>
+        <select id="per" onchange="resetPage()"><option>10</option><option>25</option><option>50</option><option>100</option></select>
+        <button class="btn-grey" onclick="loadClients()"><i class="fas fa-rotate"></i> Actualiser</button>
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn-grey" onclick="bulk(true)"><i class="fas fa-ban"></i> Bloquer la sélection</button>
+        <button class="btn-grey" onclick="bulk(false)"><i class="fas fa-lock-open"></i> Débloquer la sélection</button>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="all" onclick="checkAll(this.checked)"></th><th></th><th>Statut</th><th>Nom d'utilisateur</th><th>Mot de passe</th><th>Expiration</th><th>Écrans</th><th>Appareils</th><th>ID appli</th><th>Note</th></tr></thead>
+      <tbody id="clients-body"><tr><td colspan="10">Chargement…</td></tr></tbody></table></div>
+      <div class="pager"><span id="info"></span><span class="row">
+        <button class="btn-grey" onclick="goPage(1)">Première</button><button class="btn-grey" onclick="goPage(PAGE-1)">Précédente</button>
+        <b id="pg">1</b><button class="btn-grey" onclick="goPage(PAGE+1)">Suivante</button><button class="btn-grey" onclick="goPage(1e9)">Dernière</button></span></div>
+    </div>
+
+    <!-- ── TARIFS ── -->
+  <div id="sec-tarifs" class="section">
+    <div class="row" style="margin-bottom:14px">
+      <button onclick="openTarif()"><i class="fas fa-plus"></i> NOUVEAU TARIF</button>
+      <button class="btn-blue" onclick="copyMainTarifs()"><i class="fas fa-copy"></i> Copier les tarifs de départ</button>
+      <button class="btn-grey" onclick="loadTarifs()"><i class="fas fa-rotate"></i> Actualiser</button>
+    </div>
+    <div class="hint" style="margin:0 0 12px">Ce sont les offres que vos clients voient dans votre appli. Sans aucun tarif ici, ils verraient ceux de l'appli principale.</div>
+    <div id="tarifs-grid" class="cards"></div>
+  </div>
+
+
+  <!-- ── PROFIL ── -->
+  <div id="sec-profil" class="section">
+    <div class="box"><h3><i class="fas fa-mobile-screen"></i> Mon application à distribuer</h3>
+      <div class="hint">Enregistrez d'abord votre logo, votre nom et vos infos. Puis générez l'APK Android et le logiciel Windows.</div>
+      <input id="bd-pass" type="password" placeholder="Confirmez votre mot de passe" style="width:100%;margin:8px 0">
+      <div class="row"><button class="btn-green" id="bd-go" onclick="bdCall('build')">Générer mon application</button><button class="btn-grey" onclick="bdCall('status')">Voir mes fichiers</button></div>
+      <div id="bd-out" role="status" style="margin-top:10px"></div></div>
+    <div class="box">
+      <h3><i class="fas fa-palette"></i> Mon appli</h3>
+      <div class="row" style="align-items:flex-start;gap:18px">
+        <div><img id="p-logo-prev" class="logo-prev" alt=""></div>
+        <div style="flex:1;min-width:240px">
+          <label class="l">Nom affiché dans l'appli</label>
+          <input id="p-name" type="text" style="width:100%">
+          <label class="l">Logo (image — redimensionnée automatiquement)</label>
+          <input id="p-logo-file" type="file" accept="image/*" onchange="onLogoFile(this.files[0])" style="width:100%">
+          <label class="l">Téléphone WhatsApp (affiché à vos clients)</label>
+          <input id="p-phone" type="text" placeholder="Ex: 0197001122 ou +229 97 00 11 22" style="width:100%">
+          <label class="l">Lien M3U (optionnel)</label>
+          <input id="p-m3u" type="text" placeholder="https://…" style="width:100%">
+        </div>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3><i class="fas fa-credit-card"></i> Paiement en ligne</h3>
+      <div id="pay-status" class="hint" style="margin:0 0 10px"></div>
+      <div class="grid2">
+        <div><label class="l">Fournisseur</label>
+          <select id="p-prov" onchange="payHint()"><option value="">— Aucun —</option><option value="fedapay">FedaPay</option><option value="feexpay">FeexPay</option></select></div>
+        <div><label class="l" id="lbl-key">Clé publique</label><input id="p-key" type="text" placeholder="pk_live_…"></div>
+        <div id="site-wrap"><label class="l">Shop ID (FeexPay)</label><input id="p-site" type="text"></div>
+      </div>
+      <div class="hint">Sans configuration complète, vos clients voient « Contactez votre revendeur » avec votre WhatsApp au lieu du paiement. Clé <b>publique</b> uniquement : ne mettez jamais de clé secrète ici.</div>
+    </div>
+
+    <div class="row" style="margin-bottom:16px"><button onclick="saveProfile()"><i class="fas fa-floppy-disk"></i> ENREGISTRER</button>
+      <span class="hint" style="margin:0">Les changements apparaissent dans votre appli au prochain démarrage.</span></div>
+
+    <div class="box">
+      <h3><i class="fas fa-key"></i> Mot de passe de cet espace</h3>
+      <div class="row">
+        <input id="pw1" type="password" placeholder="Nouveau mot de passe (6 car. min.)" style="width:260px">
+        <input id="pw2" type="password" placeholder="Confirmer" style="width:200px">
+        <button class="btn-blue" onclick="changePassword()">CHANGER</button>
+      </div>
+    </div>
+  </div>
+
+  </div>
+</div>
+
+<div id="act-modal" class="modal" onclick="if(event.target===this)closeActs()"><div class="in"><h3 id="act-title" style="margin:0 0 10px"></h3><div id="act-list" class="actions"></div></div></div>
+
+<!-- ═════ MODAL TARIF ═════ -->
+<div id="tarif-modal" class="modal"><div class="in">
+  <h3 id="tm-title" style="margin:0 0 14px;color:var(--gold)">Nouveau tarif</h3>
+  <input type="hidden" id="tf-id">
+  <div class="grid2">
+    <div><label class="l">Libellé écran</label><input id="tf-le" placeholder="1 Écran"></div>
+    <div><label class="l">Libellé durée</label><input id="tf-ld" placeholder="1 Mois"></div>
+    <div><label class="l">Écrans</label><input id="tf-screens" type="number" min="1" value="1"></div>
+    <div><label class="l">Jours</label><input id="tf-days" type="number" min="1" value="30"></div>
+    <div><label class="l">Prix (FCFA)</label><input id="tf-prix" type="number" min="0"></div>
+    <div><label class="l">Prix promo (opt.)</label><input id="tf-promo" type="number" min="0"></div>
+    <div><label class="l">Badge (opt.)</label><input id="tf-badge" placeholder="PROMO"></div>
+    <div><label class="l">Couleur du badge</label><input id="tf-bcolor" type="color" value="#2563eb" style="height:40px;padding:3px"></div>
+    <div><label class="l">Ordre d'affichage</label><input id="tf-ordre" type="number" value="10"></div>
+    <div style="display:flex;align-items:flex-end"><label style="font-size:13px"><input type="checkbox" id="tf-actif" checked style="margin-right:6px">Actif</label></div>
+  </div>
+  <div class="row" style="margin-top:18px;justify-content:flex-end">
+    <button class="btn-grey" onclick="closeTarif()">Annuler</button><button onclick="saveTarif()">ENREGISTRER</button>
+  </div>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════ CONFIG ═══════════
+const SUPABASE_URL = "https://ccofgdrrnzieetkjmais.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNjb2ZnZHJybnppZWV0a2ptYWlzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ5NzI1MDEsImV4cCI6MjA5MDU0ODUwMX0.BSxgvWkVS9305kzbUafwgkHA4wK02XXzxeQ9-2xaylY";
+const H = { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' };
+const DEFAULT_PASS = 'ADMIN1234';
+
+let R = null;        // fiche du revendeur connecté
+let RID = '';        // son identifiant
+let CLIENTS = [], TARIFS = [], LOGO_NEW = null;
+let PAGE = 1, MODE = 'all', SEL = new Set();
+
+// ═══════════ OUTILS ═══════════
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function $(id){return document.getElementById(id);}
+let _tt;function toast(m,c){const t=$('toast');t.textContent=m;t.style.borderColor=c||'#444';t.style.display='block';clearTimeout(_tt);_tt=setTimeout(()=>t.style.display='none',3800);}
+const enc = encodeURIComponent;
+const today = () => new Date().toISOString().split('T')[0];
+
+async function sb(method, path, body, extra) {
+  const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, {
+    method, headers: Object.assign({}, H, { Prefer: 'return=representation' }, extra || {}),
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  if (!res.ok) { const t = await res.text(); const e = new Error(t.slice(0, 220)); e.status = res.status; throw e; }
+  try { return await res.json(); } catch (e) { return null; }
+}
+// Lecture paginée (Supabase limite à 1000 lignes par requête)
+async function sbAll(path) {
+  let out = [], from = 0;
+  for (;;) {
+    const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: Object.assign({}, H, { Range: from + '-' + (from + 999) }) });
+    if (!res.ok) throw new Error((await res.text()).slice(0, 200));
+    const part = await res.json(); out = out.concat(part);
+    if (part.length < 1000) break; from += 1000;
+  }
+  return out;
+}
+// Toute action sur un client est limitée à CE revendeur
+const mine = k => 'cle=eq.' + enc(k) + '&reseller_id=eq.' + enc(RID);
+
+function daysLeft(u) {
+  if (!u) return 0; if (u.duree === 'VIE') return 9999;
+  const total = parseInt(u.duree, 10); if (isNaN(total) || total <= 0) return 0;
+  if (!u.date_activation) return total;
+  const a = new Date(u.date_activation), t = new Date(); a.setHours(0,0,0,0); t.setHours(0,0,0,0);
+  return Math.max(0, total - Math.floor((t - a) / 86400000));
+}
+function state(u) { return u.bloque === true ? 'blk' : (daysLeft(u) <= 0 ? 'exp' : 'ok'); }
+function nbDev(u) {
+  const a = (u.appareils || '').split(',').concat((u.appareils_iptv || '').split(',')).map(x => x.trim()).filter(Boolean);
+  return new Set(a).size;
+}
+
+// ═══════════ CONNEXION ═══════════
+async function login() {
+  const email = $('lg-email').value.trim(), pass = $('lg-pass').value;
+  const err = $('err'); err.textContent = '';
+  if (!email || !pass) { err.textContent = 'Email et mot de passe requis'; return; }
+  const btn = $('lg-btn'); btn.disabled = true; btn.textContent = 'Connexion…';
+  try {
+    let rows = null;
+    try { // 1) fonction sécurisée (setup_espace_revendeur.sql)
+      const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/reseller_login', { method: 'POST', headers: H, body: JSON.stringify({ p_email: email, p_password: pass }) });
+      if (r.ok) rows = await r.json(); else if (r.status !== 404) throw new Error('HTTP ' + r.status);
+    } catch (e) { if (!/404/.test(String(e.message))) { /* réseau ou autre : on tente le secours */ } }
+    if (rows === null) { // 2) secours : requête directe
+      rows = await sb('GET', 'resellers?select=*&admin_email=ilike.' + enc(email) + '&admin_password=eq.' + enc(pass) + '&limit=1');
+    }
+    if (!rows || !rows.length) { err.textContent = '❌ Email ou mot de passe incorrect'; return; }
+    if (rows[0].actif === false) { err.textContent = '⛔ Ce compte revendeur est désactivé. Contactez l\'administrateur.'; return; }
+    R = rows[0]; RID = R.reseller_id;
+    try { sessionStorage.setItem('rs_session', JSON.stringify({ rid: RID })); } catch (e) {}
+    enter();
+  } catch (e) { err.textContent = '❌ ' + (e.message || 'Connexion impossible'); }
+  finally { btn.disabled = false; btn.textContent = 'ENTRER'; }
+}
+function logout() { try { sessionStorage.removeItem('rs_session'); } catch (e) {} location.reload(); }
+
+function enter() {
+  $('login').style.display = 'none'; $('app').classList.add('on'); go('dash');
+  paintHeader(); fillProfile(); loadTarifs().then(fillOffers); loadClients();
+  $('pw-warn').style.display = (R.admin_password === DEFAULT_PASS) ? 'block' : 'none';
+}
+function paintHeader() {
+  $('h-name').textContent = R.name || RID; $('h-id').textContent = 'ID : ' + RID; document.title = (R.name || 'Revendeur') + ' — espace revendeur';
+  const im = $('h-logo'); if (R.logo) { im.src = R.logo; im.style.display = 'block'; } else im.style.display = 'none';
+}
+const TITLES = { dash: 'Tableau de bord', quick: 'Création rapide', clients: 'Gérer les M3U', trials: "M3U d'essai", tarifs: 'Mes offres', profil: 'Paramètres' };
+function go(n) {
+  const sec = n === 'trials' ? 'clients' : n;
+  document.querySelectorAll('.section').forEach(x => x.classList.toggle('active', x.id === 'sec-' + sec));
+  document.querySelectorAll('#side .tab').forEach(b => b.classList.toggle('active', b.dataset.s === n));
+  $('title').textContent = TITLES[n]; $('app').classList.remove('menu');
+  if (sec === 'clients') { MODE = n === 'trials' ? 'trial' : 'all'; SEL.clear(); resetPage(); }
+}
+(async function resume() { // retour dans l'onglet : on recharge la fiche, sans redemander le mot de passe
+  try {
+    const s = JSON.parse(sessionStorage.getItem('rs_session') || 'null'); if (!s || !s.rid) return;
+    const rows = await sb('GET', 'resellers?select=*&reseller_id=eq.' + enc(s.rid) + '&limit=1');
+    if (rows && rows.length && rows[0].actif !== false) { R = rows[0]; RID = R.reseller_id; enter(); }
+  } catch (e) {}
+})();
+
+// ═══════════ CLIENTS ═══════════
+async function loadClients() {
+  try {
+    const base = 'cle,duree,date_activation,max_ecrans,appareils,appareils_iptv,message,bloque,raison_blocage';
+    const tail = '&reseller_id=eq.' + enc(RID) + '&order=date_activation.desc.nullslast';
+    try { CLIENTS = await sbAll('utilisateurs?select=' + base + ',xtream_user,xtream_pass' + tail); }
+    catch (e) { // colonnes Xtream absentes : le tableau reste utilisable sans elles
+      if (!xsNoCol(e)) throw e;
+      CLIENTS = await sbAll('utilisateurs?select=' + base + tail);
+    }
+    renderClients();
+  } catch (e) { toast('⚠️ Clients : ' + e.message, 'orange'); }
+}
+const isTrial = u => /^ESSAI/i.test(u.message || '');
+function resetPage() { PAGE = 1; renderClients(); }
+function goPage(n) { PAGE = n; renderClients(); }
+function expiry(u) {
+  if (u.duree === 'VIE') return 'À vie';
+  const d = daysLeft(u); if (d <= 0) return 'Expiré';
+  const e = new Date(); e.setDate(e.getDate() + d);
+  return e.toLocaleDateString('fr-FR') + ' (' + d + ' j)';
+}
+const kjs = k => JSON.stringify(k).replace(/"/g, '&quot;');
+function renderClients() {
+  const all = CLIENTS.map(u => Object.assign({ _s: state(u), _d: daysLeft(u) }, u));
+  const count = x => all.filter(u => u._s === x).length;
+  $('s-total').textContent = all.length;
+  $('s-actifs').textContent = $('c-actifs').textContent = count('ok');
+  $('s-exp').textContent = count('exp'); $('s-blk').textContent = count('blk');
+  $('s-trial').textContent = all.filter(u => u._s === 'ok' && isTrial(u)).length;
+  const soon = all.filter(u => u._s === 'ok' && u._d <= 7 && !isTrial(u)).sort((a, b) => a._d - b._d).slice(0, 20);
+  $('soon').innerHTML = soon.length ? soon.map(u => '<div class="xs-row"><span><b>' + esc(u.message || u.cle) + '</b> — ' + u._d + ' j</span><button class="act" onclick="extend(' + kjs(u.cle) + ')">Prolonger</button></div>').join('') : 'Aucun abonnement à renouveler.';
+
+  const q = ($('q').value || '').trim().toLowerCase(), f = $('flt').value, by = $('by').value;
+  const field = u => (by === 'user' ? u.xtream_user : by === 'cle' ? u.cle : u.message) || '';
+  const list = all.filter(u => (MODE !== 'trial' || isTrial(u)) && (!f || u._s === f) && (!q || field(u).toLowerCase().includes(q)));
+  const per = parseInt($('per').value, 10) || 10, pages = Math.max(1, Math.ceil(list.length / per));
+  PAGE = Math.min(Math.max(1, PAGE), pages);
+  const from = (PAGE - 1) * per, rows = list.slice(from, from + per);
+  $('pg').textContent = PAGE + ' / ' + pages;
+  $('info').textContent = 'Affichage de ' + (list.length ? from + 1 : 0) + '-' + (from + rows.length) + ' sur ' + list.length + ' entrées';
+  $('all').checked = rows.length > 0 && rows.every(u => SEL.has(u.cle));
+  $('clients-body').innerHTML = rows.length ? rows.map(u => {
+    const kj = kjs(u.cle);
+    const pill = u._s === 'blk' ? '<span class="pill p-blk">Bloqué</span>' : u._s === 'exp' ? '<span class="pill p-exp">Expiré</span>' : '<span class="pill p-ok">Actif</span>';
+    return '<tr><td><input type="checkbox" class="pick" ' + (SEL.has(u.cle) ? 'checked ' : '') + 'onclick="pick(' + kj + ',this.checked)"></td>' +
+      '<td><button class="gear" title="Actions" onclick="openActs(' + kj + ')"><i class="fas fa-gear"></i></button></td><td>' + pill + '</td>' +
+      '<td>' + (u.xtream_user ? '<code>' + esc(u.xtream_user) + '</code>' : '<button class="act" onclick="xsGenerate(' + kj + ')">Générer</button>') + '</td>' +
+      '<td>' + (u.xtream_pass ? '<code>' + esc(u.xtream_pass) + '</code>' : '—') + '</td>' +
+      '<td>' + esc(expiry(u)) + '</td><td>' + esc(u.max_ecrans) + '</td><td>' + nbDev(u) + '</td><td>' + esc(u.cle) + '</td><td>' + esc(u.message) + '</td></tr>';
+  }).join('') : '<tr><td colspan="10" style="text-align:center;padding:24px">Aucun client</td></tr>';
+}
+function pick(k, on) { on ? SEL.add(k) : SEL.delete(k); }
+function checkAll(on) { document.querySelectorAll('.pick').forEach(c => { if (c.checked !== on) c.click(); }); }
+async function bulk(blocked) {
+  const keys = [...SEL];
+  if (!keys.length) { toast('Cochez au moins un client', 'orange'); return; }
+  if (!confirm((blocked ? 'Bloquer ' : 'Débloquer ') + keys.length + ' client(s) ?')) return;
+  let ko = 0;
+  for (const k of keys) {
+    try { await sb('PATCH', 'utilisateurs?' + mine(k), { bloque: blocked, raison_blocage: blocked ? 'Abonnement à renouveler — contactez votre revendeur.' : null, blocage_afficher_paiement: false }); }
+    catch (e) { ko++; }
+  }
+  SEL.clear(); toast(ko ? '⚠️ ' + ko + ' échec(s)' : '✅ Terminé', ko ? 'orange' : 'var(--green)'); loadClients();
+}
+function closeActs() { $('act-modal').classList.remove('open'); }
+function openActs(k) {
+  const u = CLIENTS.find(x => x.cle === k); if (!u) return;
+  const has = !!(u.xtream_user && u.xtream_pass), a = [];
+  if (has) {
+    a.push(['fa-link', 'Copier le lien court', () => xsClip(xsShort(u.xtream_user, u.xtream_pass), '📋 Lien court copié')]);
+    a.push(['fa-link', 'Copier le lien M3U long', () => xsClip(xsM3U(u.xtream_user, u.xtream_pass), '📋 Lien M3U copié')]);
+    a.push(['fa-eye', 'Afficher les accès en grand', () => xsShow(k, u.xtream_user, u.xtream_pass)]);
+    a.push(['fa-paper-plane', 'Envoyer M3U/Xtream par WhatsApp', () => xsWhatsApp(u.xtream_user, u.xtream_pass)]);
+  }
+  a.push(['fa-key', has ? 'Nouveaux identifiants M3U' : 'Générer M3U + Xtream', () => xsGenerate(k)]);
+  a.push(['fa-mobile-screen', "Envoyer l'ID appli par WhatsApp", () => shareClient(k)]);
+  a.push(['fa-calendar-plus', 'Prolonger', () => extend(k)]);
+  a.push(['fa-pen', 'Modifier', () => editClient(k)]);
+  a.push(['fa-rotate', 'Réinitialiser les appareils', () => resetDevices(k)]);
+  a.push(u.bloque ? ['fa-lock-open', 'Débloquer', () => unblock(k)] : ['fa-ban', 'Bloquer', () => block(k)]);
+  if (has) a.push(['fa-circle-xmark', "Révoquer l'accès M3U", () => xsRevoke(k)]);
+  a.push(['fa-trash', 'Supprimer le client', () => delClient(k)]);
+  $('act-title').textContent = u.message || u.cle;
+  $('act-list').replaceChildren(...a.map(([icon, label, fn]) => {
+    const b = document.createElement('button'); b.className = 'btn-grey';
+    b.innerHTML = '<i class="fas ' + icon + '"></i> ' + esc(label);
+    b.onclick = () => { closeActs(); fn(); }; return b;
+  }));
+  $('act-modal').classList.add('open');
+}
+function genKey() { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let r = ''; for (let i = 0; i < 6; i++) r += c[Math.floor(Math.random() * c.length)]; return 'BOX-' + r; }
+
+async function addClient(trial) {
+  let key = $('c-key').value.trim().toUpperCase(), manual = !!key;
+  const vie = !trial && $('c-vie').checked, days = trial ? '1' : vie ? 'VIE' : String(parseInt($('c-days').value, 10));
+  const screens = trial ? 1 : parseInt($('c-screens').value, 10);
+  if (!vie && !(parseInt(days, 10) > 0)) { toast('⚠️ Nombre de jours invalide', 'orange'); return; }
+  if (!(screens > 0)) { toast('⚠️ Nombre d\'écrans invalide', 'orange'); return; }
+  const note = $('c-msg').value.trim(), msg = trial ? ('ESSAI ' + note).trim() : note;
+  $('b-new').disabled = $('b-trial').disabled = true;
+  try {
+    for (let i = 0; i < 6; i++) {            // l'ID doit être unique sur toute la plateforme
+      if (!key) key = genKey();
+      const ex = await sb('GET', 'utilisateurs?select=cle&cle=eq.' + enc(key) + '&limit=1');
+      if (!ex.length) break;
+      if (manual) { toast('⚠️ Cet ID existe déjà', 'orange'); return; }
+      key = ''; if (i === 5) { toast('❌ Impossible de générer un ID libre', 'red'); return; }
+    }
+    await sb('POST', 'utilisateurs', { cle: key, duree: days, appareils: '', date_activation: today(), max_ecrans: screens, message: msg, reseller_id: RID });
+    $('c-key').value = ''; $('c-msg').value = '';
+    await loadClients();
+    await xsGenerate(key, true);
+  } catch (e) { toast('❌ ' + e.message, 'red'); }
+  finally { $('b-new').disabled = $('b-trial').disabled = false; }
+}
+function applyOffer() {
+  const id = $('c-offre').value; if (!id) return; const t = TARIFS.find(x => String(x.id) === id); if (!t) return;
+  $('c-days').value = t.days; $('c-screens').value = t.screens; $('c-vie').checked = false;
+}
+function fillOffers() {
+  const s = $('c-offre'), cur = s.value; s.innerHTML = '<option value="">Offre personnalisée</option>' +
+    TARIFS.filter(t => t.actif).map(t => '<option value="' + t.id + '">' + esc(t.label_ecran) + ' · ' + esc(t.label_duree) + ' — ' + (t.prix_promo || t.prix) + ' F</option>').join('');
+  s.value = cur;
+}
+function shareClient(k) {
+  const u = CLIENTS.find(x => x.cle === k); const nm = R.name || 'votre appli';
+  const reste = u ? (u.duree === 'VIE' ? 'à vie' : daysLeft(u) + ' jour(s)') : '';
+  const txt = 'Bonjour 👋\nVoici votre accès ' + nm + ' :\n\n🔑 ID : ' + k + (reste ? '\n⏳ Durée : ' + reste : '') + (u ? '\n📺 Écrans : ' + u.max_ecrans : '') +
+    '\n\nOuvrez l\'application, saisissez cet ID puis appuyez sur ACCÉDER.' + (R.phone ? '\nSupport : +' + String(R.phone).replace(/\D/g, '') : '');
+  window.open('https://wa.me/?text=' + enc(txt), '_blank');
+}
+async function extend(k) {
+  const u = CLIENTS.find(x => x.cle === k); if (!u) return;
+  if (u.duree === 'VIE') { toast('Ce client est déjà à vie', 'orange'); return; }
+  const add = parseInt(prompt('Ajouter combien de jours à ' + k + ' ?\n(il lui reste ' + daysLeft(u) + ' j)', '30'), 10);
+  if (!(add > 0)) return;
+  try { await sb('PATCH', 'utilisateurs?' + mine(k), { duree: String(daysLeft(u) + add), date_activation: today() });
+    toast('✅ +' + add + ' jours pour ' + k, 'var(--green)'); loadClients(); } catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function editClient(k) {
+  const u = CLIENTS.find(x => x.cle === k); if (!u) return;
+  const d = prompt('Durée totale en jours (ou VIE) — comptée à partir d\'aujourd\'hui :', u.duree === 'VIE' ? 'VIE' : String(daysLeft(u))); if (d === null) return;
+  const s = prompt('Nombre d\'écrans :', u.max_ecrans); if (s === null) return;
+  const m = prompt('Message perso (opt.) :', u.message || ''); if (m === null) return;
+  const dd = d.trim().toUpperCase() === 'VIE' ? 'VIE' : String(parseInt(d, 10));
+  if (dd !== 'VIE' && !(parseInt(dd, 10) > 0)) { toast('⚠️ Durée invalide', 'orange'); return; }
+  try { await sb('PATCH', 'utilisateurs?' + mine(k), { duree: dd, max_ecrans: parseInt(s, 10) || 1, message: m, date_activation: today() });
+    toast('✅ Client modifié', 'var(--green)'); loadClients(); } catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function resetDevices(k) {
+  if (!confirm('Réinitialiser les appareils de ' + k + ' ?')) return;
+  try { await sb('PATCH', 'utilisateurs?' + mine(k), { appareils: '', appareils_iptv: '' }); toast('🔓 Appareils réinitialisés', 'var(--green)'); loadClients(); }
+  catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function block(k) {
+  const why = prompt('Motif affiché au client :', 'Abonnement à renouveler — contactez votre revendeur.'); if (why === null) return;
+  const pay = confirm('Afficher le bouton « Payer mon abonnement » au client ?');
+  try { await sb('PATCH', 'utilisateurs?' + mine(k), { bloque: true, raison_blocage: why, blocage_afficher_paiement: pay }); toast('⛔ ' + k + ' bloqué', 'orange'); loadClients(); }
+  catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function unblock(k) {
+  try { await sb('PATCH', 'utilisateurs?' + mine(k), { bloque: false, raison_blocage: null, blocage_afficher_paiement: false }); toast('✅ ' + k + ' débloqué', 'var(--green)'); loadClients(); }
+  catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function delClient(k) {
+  if (!confirm('Supprimer définitivement le client ' + k + ' ?')) return;
+  try { await sb('DELETE', 'utilisateurs?' + mine(k)); toast('🗑 Client supprimé', 'orange'); loadClients(); } catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+
+// ═══════════ TARIFS ═══════════
+async function loadTarifs() {
+  try { TARIFS = await sb('GET', 'tarifs_reseller?select=*&reseller_id=eq.' + enc(RID) + '&order=ordre.asc'); renderTarifs(); fillOffers(); }
+  catch (e) {
+    TARIFS = []; renderTarifs();
+    if (/relation|does not exist|42P01|404/i.test(e.message)) $('tarifs-grid').innerHTML = '<div class="warn" style="grid-column:1/-1">La table des tarifs n\'existe pas encore. Demandez à l\'administrateur d\'exécuter <b>setup_tarifs_revendeur.sql</b>.</div>';
+    else toast('⚠️ Tarifs : ' + e.message, 'orange');
+  }
+}
+function renderTarifs() {
+  const g = $('tarifs-grid');
+  if (!TARIFS.length) { g.innerHTML = '<div style="grid-column:1/-1;color:#777;padding:24px;text-align:center">Aucun tarif. Créez-en un, ou copiez les tarifs de départ.</div>'; return; }
+  g.innerHTML = TARIFS.map(t => '<div class="tcard' + (t.actif ? '' : ' off') + '">' +
+    (t.badge ? '<span class="badge" style="background:' + esc(t.badge_color || '#2563eb') + '">' + esc(t.badge) + '</span>' : '') +
+    '<div style="font-size:11px;color:#999">' + esc(t.label_ecran) + '</div><div style="font-weight:700;margin:2px 0 8px">' + esc(t.label_duree) + '</div>' +
+    (t.prix_promo ? '<div class="old">' + esc(t.prix) + ' F</div><div class="pr">' + esc(t.prix_promo) + ' F</div>' : '<div class="pr">' + esc(t.prix) + ' F</div>') +
+    '<div style="font-size:11px;color:#777;margin:6px 0 10px">' + esc(t.screens) + ' écran(s) · ' + esc(t.days) + ' j · ordre ' + esc(t.ordre) + '</div>' +
+    '<button class="act btn-blue" onclick="openTarif(' + t.id + ')"><i class="fas fa-pen"></i></button>' +
+    '<button class="act" onclick="toggleTarif(' + t.id + ')">' + (t.actif ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>') + '</button>' +
+    '<button class="act btn-red" onclick="delTarif(' + t.id + ')"><i class="fas fa-trash"></i></button></div>').join('');
+}
+function openTarif(id) {
+  const t = id ? TARIFS.find(x => x.id === id) : null; $('tm-title').textContent = t ? 'Modifier le tarif' : 'Nouveau tarif';
+  $('tf-id').value = t ? t.id : ''; $('tf-le').value = t ? t.label_ecran : ''; $('tf-ld').value = t ? t.label_duree : '';
+  $('tf-screens').value = t ? t.screens : 1; $('tf-days').value = t ? t.days : 30; $('tf-prix').value = t ? t.prix : ''; $('tf-promo').value = t && t.prix_promo ? t.prix_promo : '';
+  $('tf-badge').value = t && t.badge ? t.badge : ''; $('tf-bcolor').value = (t && /^#[0-9a-f]{6}$/i.test(t.badge_color || '')) ? t.badge_color : '#2563eb';
+  $('tf-ordre').value = t ? t.ordre : (TARIFS.length + 1) * 10; $('tf-actif').checked = t ? !!t.actif : true;
+  $('tarif-modal').classList.add('open');
+}
+function closeTarif() { $('tarif-modal').classList.remove('open'); }
+async function saveTarif() {
+  const id = $('tf-id').value, p = {
+    label_ecran: $('tf-le').value.trim(), label_duree: $('tf-ld').value.trim(), screens: parseInt($('tf-screens').value, 10), days: parseInt($('tf-days').value, 10),
+    prix: parseInt($('tf-prix').value, 10), prix_promo: $('tf-promo').value.trim() ? parseInt($('tf-promo').value, 10) : null,
+    badge: $('tf-badge').value.trim() || null, badge_color: $('tf-bcolor').value, ordre: parseInt($('tf-ordre').value, 10) || 10, actif: $('tf-actif').checked
+  };
+  if (!p.label_ecran || !p.label_duree || !p.screens || !p.days || !(p.prix >= 0) || isNaN(p.prix)) { toast('⚠️ Champs obligatoires manquants', 'orange'); return; }
+  try {
+    if (id) await sb('PATCH', 'tarifs_reseller?id=eq.' + id + '&reseller_id=eq.' + enc(RID), p);
+    else { p.reseller_id = RID; await sb('POST', 'tarifs_reseller', p); }
+    toast('✅ Tarif enregistré', 'var(--green)'); closeTarif(); loadTarifs();
+  } catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function toggleTarif(id) {
+  const t = TARIFS.find(x => x.id === id); if (!t) return;
+  try { await sb('PATCH', 'tarifs_reseller?id=eq.' + id + '&reseller_id=eq.' + enc(RID), { actif: !t.actif }); loadTarifs(); } catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function delTarif(id) {
+  if (!confirm('Supprimer ce tarif ?')) return;
+  try { await sb('DELETE', 'tarifs_reseller?id=eq.' + id + '&reseller_id=eq.' + enc(RID)); loadTarifs(); } catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function copyMainTarifs() {
+  if (TARIFS.length && !confirm('Vous avez déjà des tarifs. Ajouter quand même une copie des tarifs de départ ?')) return;
+  try {
+    const main = await sb('GET', 'tarifs?select=*&actif=eq.true&order=ordre.asc');
+    for (const m of main) { const t = Object.assign({}, m); delete t.id; delete t.created_at; t.reseller_id = RID; await sb('POST', 'tarifs_reseller', t, { Prefer: 'return=minimal' }); }
+    toast('✅ ' + main.length + ' tarifs copiés — ajustez les prix', 'var(--green)'); loadTarifs();
+  } catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+
+// ═══════════ PROFIL ═══════════
+function fillProfile() {
+  $('p-name').value = R.name || ''; $('p-phone').value = R.phone || ''; $('p-m3u').value = R.m3u_url || '';
+  $('p-prov').value = R.payment_provider || ''; $('p-key').value = R.payment_public_key || ''; $('p-site').value = R.payment_site_id || '';
+  const im = $('p-logo-prev'); im.src = R.logo || 'data:image/svg+xml,' + enc('<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><rect width="72" height="72" fill="#111"/></svg>');
+  LOGO_NEW = null; payHint();
+}
+function payHint() {
+  const p = $('p-prov').value; $('site-wrap').style.display = p === 'feexpay' ? 'block' : 'none';
+  $('lbl-key').textContent = p === 'feexpay' ? 'Token FeexPay' : 'Clé publique FedaPay';
+  const ok = (p === 'fedapay' && $('p-key').value.trim()) || (p === 'feexpay' && $('p-key').value.trim() && $('p-site').value.trim());
+  $('pay-status').innerHTML = ok ? '<span style="color:var(--green)">✅ Paiement en ligne configuré</span>' : '<span style="color:orange">⚠️ Non configuré — vos clients verront « Contactez votre revendeur » avec votre WhatsApp.</span>';
+}
+['p-key', 'p-site'].forEach(i => document.addEventListener('input', e => { if (e.target.id === i) payHint(); }));
+function onLogoFile(f) {
+  if (!f) return; if (!/^image\//.test(f.type)) { toast('⚠️ Choisissez une image', 'orange'); return; }
+  const img = new Image(), fr = new FileReader();
+  fr.onload = () => { img.onload = () => {
+    const S = 256, sc = Math.min(1, S / Math.max(img.width, img.height)), w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+    LOGO_NEW = c.toDataURL('image/png'); $('p-logo-prev').src = LOGO_NEW;
+    if (LOGO_NEW.length > 150000) toast('⚠️ Logo lourd : préférez une image plus simple', 'orange');
+  }; img.onerror = () => toast('⚠️ Image illisible', 'orange'); img.src = fr.result; };
+  fr.readAsDataURL(f);
+}
+async function saveProfile() {
+  const prov = $('p-prov').value, p = {
+    name: $('p-name').value.trim(), phone: $('p-phone').value.trim(), m3u_url: $('p-m3u').value.trim(),
+    payment_provider: prov, payment_public_key: $('p-key').value.trim(), payment_site_id: prov === 'feexpay' ? $('p-site').value.trim() : ''
+  };
+  if (!p.name) { toast('⚠️ Le nom est obligatoire', 'orange'); return; }
+  if (/(^|_)(sk|secret)_/i.test(p.payment_public_key)) { toast('⛔ Cela ressemble à une clé SECRÈTE. Mettez uniquement la clé publique.', 'red'); return; }
+  if (LOGO_NEW) p.logo = LOGO_NEW;
+  try {
+    const r = await sb('PATCH', 'resellers?reseller_id=eq.' + enc(RID), p);
+    R = Object.assign({}, R, (r && r[0]) || p); paintHeader(); LOGO_NEW = null; payHint();
+    toast('✅ Profil enregistré', 'var(--green)');
+  } catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+async function changePassword() {
+  const a = $('pw1').value, b = $('pw2').value;
+  if (a.length < 6) { toast('⚠️ 6 caractères minimum', 'orange'); return; }
+  if (a === DEFAULT_PASS) { toast('⚠️ Choisissez un autre mot de passe que celui par défaut', 'orange'); return; }
+  if (a !== b) { toast('⚠️ Les deux mots de passe diffèrent', 'orange'); return; }
+  try { await sb('PATCH', 'resellers?reseller_id=eq.' + enc(RID), { admin_password: a }); R.admin_password = a; $('pw1').value = $('pw2').value = ''; $('pw-warn').style.display = 'none'; toast('✅ Mot de passe changé', 'var(--green)'); }
+  catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+
+// ═══════════ XTREAM / M3U (identifiants pour MES clients) ═══════════
+// Serveur Xtream = Edge Function Supabase « xtream » derrière le proxy Cloudflare (même serveur que l'administrateur).
+// Serveur à la RACINE du domaine (port 443) : compatible avec toutes les applis Xtream. /xtream reste actif pour les anciens liens.
+const XS_HOST = 'getbox.pages.dev', XS_PORT = '443';
+const XTREAM_SERVER_URL = 'https://' + XS_HOST;
+const SHORT_BASE = 'https://getbox.pages.dev/m';   // nécessite functions/m/[[path]].js
+
+function xsQ(u, p) { return 'username=' + enc(u) + '&password=' + enc(p); }
+function xsM3U(u, p)      { return XTREAM_SERVER_URL + '/get.php?' + xsQ(u, p) + '&type=m3u_plus&output=ts'; }     // standard
+function xsM3Uhls(u, p)   { return XTREAM_SERVER_URL + '/get.php?' + xsQ(u, p) + '&type=m3u_plus&output=m3u8'; }   // HLS (Smart TV, iOS)
+function xsM3Uplain(u, p) { return XTREAM_SERVER_URL + '/get.php?' + xsQ(u, p) + '&type=m3u&output=ts'; }          // simple
+function xsM3Uext(u, p)   { return XTREAM_SERVER_URL + '/playlist/' + enc(u) + '/' + enc(p) + '.m3u'; }           // finit par .m3u
+function xsEPG(u, p)      { return XTREAM_SERVER_URL + '/xmltv.php?' + xsQ(u, p); }
+function xsShort(u, p) { return SHORT_BASE + '/' + enc(u) + '/' + enc(p); }
+function xsMessage(u, p) {
+  return '📺 Accès ' + (R.name || 'IPTV') +
+    '\n\nLien M3U court : ' + xsShort(u, p) +
+    '\n\n── Applis XTREAM (TiviMate, IPTV Smarters, XCIPTV...) ──' +
+    '\nServeur / URL : ' + XTREAM_SERVER_URL + '\nHôte : ' + XS_HOST + '   Port : ' + XS_PORT +
+    '\nUtilisateur : ' + u + '\nMot de passe : ' + p +
+    '\n\n── Applis M3U ──' +
+    '\nM3U (standard) : ' + xsM3U(u, p) +
+    '\nM3U (HLS m3u8) : ' + xsM3Uhls(u, p) +
+    '\nM3U (finit par .m3u) : ' + xsM3Uext(u, p) +
+    '\nGuide TV (EPG) : ' + xsEPG(u, p) +
+    (R.phone ? '\n\nSupport : +' + String(R.phone).replace(/\D/g, '') : '');
+}
+function xsClip(txt, msg) {
+  const done = () => toast(msg || '📋 Copié', 'var(--green)');
+  const fb = () => { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); done(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done).catch(fb); else fb();
+}
+function xsWhatsApp(u, p) { window.open('https://wa.me/?text=' + enc(xsMessage(u, p)), '_blank'); }
+function xsDigits(n) { // chiffres aléatoires : faciles à taper à la télécommande
+  const a = new Uint32Array(n); crypto.getRandomValues(a);
+  return Array.from(a, v => v % 10).join('');
+}
+const xsNoCol = e => /xtream_user|xtream_pass|column|42703|PGRST204/i.test(String(e && e.message));
+const XS_SQL_HINT = 'Colonnes xtream_user / xtream_pass introuvables : demandez à l\'administrateur d\'exécuter le SQL Xtream dans Supabase.';
+function xsShow(cle, u, p) {
+  $('xs-who').textContent = cle; $('xs-server').textContent = XTREAM_SERVER_URL + ' (hôte ' + XS_HOST + ', port ' + XS_PORT + ')';
+  $('xs-user').textContent = u; $('xs-pass').textContent = p; $('xs-short').textContent = xsShort(u, p).replace('https://', '');
+  $('xs-m3u-std').textContent = xsM3U(u, p); $('xs-m3u-hls').textContent = xsM3Uhls(u, p); $('xs-m3u-ext').textContent = xsM3Uext(u, p); $('xs-epg').textContent = xsEPG(u, p);
+  $('xs-result').style.display = 'block'; $('xs-result').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+async function xsGenerate(cle, isNew) {
+  try {
+    // le client doit appartenir à CE revendeur
+    const own = await sb('GET', 'utilisateurs?select=cle&' + mine(cle) + '&limit=1');
+    if (!own || !own.length) { toast('❌ Client introuvable parmi vos clients', 'red'); return; }
+    const prev = CLIENTS.find(c => c.cle === cle);
+    if (!isNew && prev && prev.xtream_user && !confirm('Remplacer les identifiants de ' + cle + ' ?\nL\'ancien lien cessera de fonctionner.')) return;
+    let u, p, ok = false;
+    for (let i = 0; i < 6 && !ok; i++) {
+      u = xsDigits(6); p = xsDigits(6);
+      const used = await sb('GET', 'utilisateurs?select=cle&xtream_user=eq.' + u + '&limit=1');
+      if (used.length) continue;
+      try { await sb('PATCH', 'utilisateurs?' + mine(cle), { xtream_user: u, xtream_pass: p }, { Prefer: 'return=minimal' }); ok = true; }
+      catch (e) { if (!/23505|duplicate|unique/i.test(e.message)) throw e; }
+    }
+    if (!ok) { toast('❌ Impossible de générer un identifiant libre, réessayez', 'red'); return; }
+    if (prev) { prev.xtream_user = u; prev.xtream_pass = p; }
+    renderClients(); xsShow(cle, u, p);
+    toast('✅ Accès créé pour ' + cle, 'var(--green)');
+  } catch (e) { toast('❌ ' + (xsNoCol(e) ? XS_SQL_HINT : e.message), 'red'); }
+}
+async function xsRevoke(cle) {
+  if (!confirm('Révoquer l\'accès M3U de ' + cle + ' ?')) return;
+  try { await sb('PATCH', 'utilisateurs?' + mine(cle), { xtream_user: null, xtream_pass: null }, { Prefer: 'return=minimal' }); toast('🗑 Accès révoqué', 'orange'); loadClients(); }
+  catch (e) { toast('❌ ' + e.message, 'red'); }
+}
+</script>
+<script>
+const BUILD_API='https://myptvi.duckdns.org/rvapp'; // adresse HTTPS de votre serveur APKForge
+let bdTimer;
+async function bdCall(action){
+  const out=$('bd-out'),pw=$('bd-pass').value;clearTimeout(bdTimer);
+  if(!pw){out.textContent='Entrez votre mot de passe.';return;}
+  try{
+    const r=await fetch(BUILD_API+'/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:R.admin_email,password:pw})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error);
+    $('bd-go').disabled=j.state==='build';
+    out.textContent=j.state==='build'?'Génération en cours ('+(j.step||'préparation')+'), plusieurs minutes…':j.state==='error'?'Échec : '+j.error:j.state==='done'?'Votre application est prête.':'Aucun fichier pour le moment.';
+    j.files.forEach(f=>{const a=document.createElement('a');a.href=BUILD_API+f.url;a.textContent='Télécharger '+f.name;a.style.cssText='display:block;margin-top:8px;color:#0af';out.appendChild(a);});
+    if(j.state==='build')bdTimer=setTimeout(()=>bdCall('status'),8000);
+  }catch(e){$('bd-go').disabled=false;out.textContent='Erreur : '+(e.message||'serveur injoignable');}
+}
+</script>
+</body>
+</html>
